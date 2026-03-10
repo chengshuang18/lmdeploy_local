@@ -53,6 +53,12 @@ class InferOutput:
     # expert ids
     routed_experts: torch.Tensor = None
 
+    # DLLM decoding metadata:
+    # - decoding_order: steps until each token is revealed (MASKED -> UNMASKED)
+    # - sampling_entropy: entropy at the reveal step
+    decoding_order: List[int] = None
+    sampling_entropy: List[float] = None
+
 
 def _build_seq_meta(cache_config: CacheConfig, seq_strategy: Any, sampling_strategy: Any):
     from lmdeploy.pytorch.messages import SequenceMeta

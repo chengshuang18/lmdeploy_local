@@ -75,6 +75,7 @@ class BatchedLogProbs:
 class BatchedOutputs:
     next_token_ids: torch.Tensor
     stopped: torch.Tensor
+    entropy: Optional[torch.Tensor] = None
     stop_pos: Optional[torch.Tensor] = None
     logits: Optional[torch.Tensor] = None
     model_metas: List[Dict[str, Any]] = None
@@ -535,7 +536,7 @@ class BaseModelAgent:
             )
             origin_logits = logits
             logits, raw_logprobs = await logits_processor(origin_logits)
-            next_token_ids = logits_processor.sampling(logits)
+            next_token_ids, entropy = logits_processor.sampling(logits)
             logprobs = logits_processor.compute_logprobs(raw_logprobs, next_token_ids)
             if logprobs is not None:
                 logprobs = BatchedLogProbs(
@@ -543,7 +544,7 @@ class BaseModelAgent:
                     indices=logprobs[1],
                 )
 
-        return next_token_ids, logprobs
+        return next_token_ids, logprobs, entropy
 
     def _push_output(self, output: BatchedOutputs):
         """Push output."""
@@ -676,7 +677,7 @@ class BaseModelAgent:
         rank = self.rank
         logger.debug(f'<ForwardTask> rank[{rank}]: Sampling.')
         # sampling
-        next_token_ids, logprobs = await self.async_sampling_logits(last_logits, sampling_inputs)
+        next_token_ids, logprobs, entropy = await self.async_sampling_logits(last_logits, sampling_inputs)
 
         # post sampling
         next_token_ids, extra_inputs = self.agent_strategy.post_sampling(inputs, last_logits, next_token_ids,
@@ -709,6 +710,7 @@ class BaseModelAgent:
         self._push_output(
             BatchedOutputs(next_token_ids=output_token_ids,
                            logits=logits if return_logits else None,
+                           entropy=entropy,
                            stopped=stopped,
                            stop_pos=stop_pos,
                            model_metas=model_metas,

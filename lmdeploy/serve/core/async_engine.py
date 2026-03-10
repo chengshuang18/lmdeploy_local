@@ -43,6 +43,10 @@ class GenOut:
     last_hidden_state: Any = None
     cache_block_ids: List[int] | None = None  # for disaggregation
     routed_experts: Any = None  # for RL router replay
+    
+    # for DLLM
+    decoding_order: List[int] = None
+    sampling_entropy: List[float] = None
 
     def to_response(self, index: int = 0) -> Response:
         """Convert GenOut to Response object.
@@ -55,6 +59,8 @@ class GenOut:
                         input_token_len=self.input_token_len,
                         finish_reason=self.finish_reason,
                         token_ids=self.token_ids or [],
+                        decoding_order=self.decoding_order or [],
+                        sampling_entropy=self.sampling_entropy or [],
                         logprobs=self.logprobs,
                         last_hidden_state=self.last_hidden_state,
                         logits=self.logits,
@@ -450,7 +456,14 @@ class AsyncEngine:
                         skip_special_tokens=gen_config.skip_special_tokens,
                         spaces_between_special_tokens=gen_config.spaces_between_special_tokens)
                     res = token_ids[ids_offset:]
-
+                    
+                    decoding_order = outputs.decoding_order
+                    sampling_entropy = outputs.sampling_entropy
+                    if hit_stop_token:
+                        if decoding_order is not None:
+                            decoding_order = decoding_order[:-1]
+                        if sampling_entropy is not None:
+                            sampling_entropy = sampling_entropy[:-1]
                     out = GenOut(response,
                                  history_len,
                                  input_len,
@@ -458,7 +471,10 @@ class AsyncEngine:
                                  finish_reason,
                                  token_ids=res,
                                  routed_experts=outputs.routed_experts,
-                                 cache_block_ids=outputs.cache_block_ids)
+                                 cache_block_ids=outputs.cache_block_ids,
+                                 decoding_order=decoding_order,
+                                 sampling_entropy=sampling_entropy)
+
                     if outputs.logprobs is not None:
                         out.logprobs = (outputs.logprobs[:-hit_stop_token] if hit_stop_token else outputs.logprobs)
                     if outputs.last_hidden_state is not None:
@@ -509,7 +525,9 @@ class AsyncEngine:
                                  logits=logits,
                                  last_hidden_state=last_hidden_state,
                                  routed_experts=routed_experts,
-                                 cache_block_ids=outputs.cache_block_ids)
+                                 cache_block_ids=outputs.cache_block_ids,
+                                 decoding_order=None,
+                                 sampling_entropy=None)
                     # Note: We remove the session step update here. Let the caller(e.g., pipeline.chat) take care of it.
                 else:
                     logger.error(f'session {session_id} finished, {outputs.status}, '

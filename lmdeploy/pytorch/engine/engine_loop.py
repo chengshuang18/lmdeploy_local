@@ -164,7 +164,9 @@ class EngineLoop:
                                 cache_block_ids=out.cache_block_ids,
                                 req_metrics=out.req_metrics,
                                 routed_experts=out.routed_experts,
-                                logprobs=logprobs))
+                                logprobs=logprobs,
+                                sampling_entropy=out.sampling_entropy,
+                                decoding_order=out.decoding_order))
 
     @staticmethod
     def _update_logprobs(step_outputs: List[InferOutput]):
@@ -284,6 +286,13 @@ class EngineLoop:
                 num_accepted_tokens = (batched_outputs.next_token_ids[idx] > -1).sum() - 1
                 spec_info = dict(num_draft_tokens=num_draft_tokens, num_accepted_tokens=num_accepted_tokens.item())
             req_metrics = RequestMetrics(new_token_timestamp, msg.engine_events, spec_info=spec_info)
+            # decoding_order: 获取每个 token 的解码顺序和 entropy
+            decoding_order, sampling_entropy = None, None
+            if hasattr(msg, 'generated_decoding_order'):
+                decoding_order = msg.generated_decoding_order.tolist()
+            if hasattr(msg, 'generated_sampling_entropy'):
+                sampling_entropy = msg.generated_sampling_entropy.tolist()
+                
             out = InferOutput(session_id=session_id,
                               resp=msg.resp,
                               finish=finish,
@@ -291,7 +300,9 @@ class EngineLoop:
                               cache_block_ids=cache_block_ids,
                               req_metrics=req_metrics,
                               logprobs=cur_logprobs,
-                              routed_experts=msg.routed_experts)
+                              routed_experts=msg.routed_experts,
+                              decoding_order=decoding_order,
+                              sampling_entropy=sampling_entropy)
             outputs[session_id] = out
 
             if msg.return_logits:

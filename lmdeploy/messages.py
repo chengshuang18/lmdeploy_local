@@ -489,6 +489,10 @@ class Response:
     last_hidden_state: torch.Tensor = None
     index: int = 0
     routed_experts: Any = None
+    
+    # for DLLM
+    decoding_order: List[int] = None
+    sampling_entropy: List[float] = None
 
     def __str__(self):
         return f'text={self.text}\n{self._format_none_text_fields()}'
@@ -503,6 +507,8 @@ class Response:
         fields.append(f'finish_reason="{self.finish_reason}"')
         fields.append(f'token_ids={self.token_ids}')
         fields.append(f'logprobs={self.logprobs}')
+        fields.append(f'decoding_order={self.decoding_order}')
+        fields.append(f'sampling_entropy={self.sampling_entropy}')
 
         # Helper function to format tensor information
         def _format_tensor(name: str, tensor: Optional[torch.Tensor]) -> List[str]:
@@ -534,6 +540,8 @@ class Response:
             Self (for method chaining).
         """
         self.text += other.text
+        self.decoding_order += other.decoding_order
+        self.sampling_entropy += other.sampling_entropy
         self.generate_token_len = other.generate_token_len
         self.input_token_len = other.input_token_len
         self.finish_reason = other.finish_reason
@@ -626,6 +634,9 @@ class EngineOutput:
     cache_block_ids: Optional[List[int]] = None
     req_metrics: Optional[RequestMetrics] = None
     routed_experts: torch.Tensor = None
+    # for DLLM
+    decoding_order: List[int] = None
+    sampling_entropy: List[float] = None
 
 
 @dataclass

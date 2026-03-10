@@ -195,6 +195,9 @@ class ChatMessage(BaseModel):
     gen_tokens: Optional[List[int]] = None
     reasoning_content: Optional[str] = Field(default=None, examples=[None])
     tool_calls: Optional[List[ToolCall]] = Field(default=None, examples=[None])
+    
+    sampling_entropy: Optional[List[float]] = None
+    decoding_order: Optional[List[int]] = None
 
 
 class LogProbs(BaseModel):
@@ -326,6 +329,9 @@ class CompletionResponseChoice(BaseModel):
     gen_tokens: Optional[List[int]] = None
     finish_reason: Optional[Literal['stop', 'length', 'tool_calls', 'error', 'abort']] = None
 
+    sampling_entropy: Optional[List[float]] = None
+    decoding_order: Optional[List[int]] = None
+
 
 class CompletionResponse(BaseModel):
     """Completion response."""
@@ -344,6 +350,8 @@ class CompletionResponseStreamChoice(BaseModel):
     logprobs: Optional[LogProbs] = None
     gen_tokens: Optional[List[int]] = None
     finish_reason: Optional[Literal['stop', 'length', 'tool_calls', 'error', 'abort']] = None
+    sampling_entropy: Optional[List[float]] = None
+    decoding_order: Optional[List[int]] = None
 
 
 class CompletionStreamResponse(BaseModel):

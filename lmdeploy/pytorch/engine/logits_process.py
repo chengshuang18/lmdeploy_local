@@ -311,8 +311,17 @@ class FusedLogitsProcessor:
 
             seeds = sampling_inputs.random_seeds
             offsets = sampling_inputs.random_offsets
-            return _multinomial_sampling(softmax_scores, seeds, offsets, indices)
+            sampled = _multinomial_sampling(softmax_scores, seeds, offsets, indices)
 
+            entropy = -(torch.where(
+                softmax_scores > 0,
+                softmax_scores * torch.log(softmax_scores),
+                torch.zeros_like(softmax_scores))
+            ).sum(dim=1)
+
+            return sampled, entropy
+
+        entropy = None
         if sampling_inputs.max_top_k == 1:
             result = logits.argmax(-1)
         else:
@@ -322,13 +331,13 @@ class FusedLogitsProcessor:
                 scores, indices = logits.sort(1, descending=True)
             else:
                 scores, indices = _torch_topk(logits, max_topk, dim=1)
-            result = __random_sampling(scores, indices)
+            result, entropy = __random_sampling(scores, indices)
 
         if self.guided_decoding_manager and self.guided_processors:
             for i, processor in self.guided_processors.items():
                 self.guided_decoding_manager.accept_token(processor, result[i])
 
-        return result
+        return result, entropy
 
     @torch.inference_mode()
     def compute_logprobs(self, raw_logprobs: torch.Tensor, token_ids: torch.LongTensor):

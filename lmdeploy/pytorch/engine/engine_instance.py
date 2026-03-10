@@ -173,6 +173,9 @@ class EngineInstance(EngineInstanceBase):
             extra_outputs = self._get_extra_outputs(resp)
             routed_experts = extra_outputs.get('routed_experts', None)
 
+            decoding_order = resp.data.get('decoding_order', None) if resp.data else None
+            sampling_entropy = resp.data.get('sampling_entropy', None) if resp.data else None
+
             if resp.type == ResponseType.SUCCESS:
                 token_ids = resp.data['token_ids']
                 num_ids = len(token_ids) - output_offset
@@ -182,7 +185,9 @@ class EngineInstance(EngineInstanceBase):
                                    cache_block_ids=cache_block_ids,
                                    req_metrics=req_metrics,
                                    routed_experts=routed_experts,
-                                   logprobs=logprobs)
+                                   logprobs=logprobs,
+                                   decoding_order=decoding_order[output_offset:],
+                                   sampling_entropy=sampling_entropy[output_offset:])
                 output_offset = len(token_ids)
             elif resp.type in (ResponseType.FINISH, ResponseType.CANCEL):
                 resp_data = resp.data
@@ -201,7 +206,9 @@ class EngineInstance(EngineInstanceBase):
                                    cache_block_ids=cache_block_ids,
                                    req_metrics=req_metrics,
                                    routed_experts=routed_experts,
-                                   logprobs=logprobs)
+                                   logprobs=logprobs,
+                                   decoding_order=decoding_order[output_offset:],
+                                   sampling_entropy=sampling_entropy[output_offset:])
                 break
             else:
                 logger.debug(f'session[{session_id}] failed.')

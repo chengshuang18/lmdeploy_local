@@ -615,6 +615,8 @@ async def chat_completions_v1(request: ChatCompletionRequest, raw_request: Reque
     # Non-streaming response
     final_logprobs = []
     final_token_ids = []
+    final_sampling_entropy = []
+    final_decoding_order = []
     final_res = None
     text = ''
     cache_block_ids = []
@@ -630,6 +632,10 @@ async def chat_completions_v1(request: ChatCompletionRequest, raw_request: Reque
             final_token_ids.extend(res.token_ids)
         if res.logprobs:
             final_logprobs.extend(res.logprobs)
+        if getattr(res, "decoding_order", None):
+            final_decoding_order.extend(res.decoding_order)
+        if getattr(res, "sampling_entropy", None):
+            final_sampling_entropy.extend(res.sampling_entropy)
         cache_block_ids.append(res.cache_block_ids)
         remote_token_ids.append(res.token_ids)
 
@@ -660,6 +666,8 @@ async def chat_completions_v1(request: ChatCompletionRequest, raw_request: Reque
         message = ChatMessage(role='assistant',
                               content=text,
                               tool_calls=tool_calls,
+                              decoding_order=final_decoding_order,
+                              sampling_entropy=final_sampling_entropy,
                               reasoning_content=reasoning_content)
 
     logprobs = None
